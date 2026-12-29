@@ -303,20 +303,21 @@ test('حساب بلا تعيينات يرجّع صفراً', () => {
 // ── the whole salary must be accounted for, with nothing double-counted ──────
 console.log('\nمطابقة الراتب');
 test('الراتب = التزامات + أهداف + المتبقي (بلا ازدواج)', () => {
-  // The reported bug in miniature: a completed goal counted by the bank map but
-  // not by "remaining" made the same 1,200 appear twice.
-  const salary = 18645;
-  const cs = [{ id: 'c1', amount: 14124, dayOfMonth: 1, active: true }];
+  // A completed goal counted by the bank map but not by "remaining" made the
+  // same amount appear twice. Figures here are invented: this repository is
+  // public, so no real salary or commitment ever goes in a fixture.
+  const salary = 10000;
+  const cs = [{ id: 'c1', amount: 6000, dayOfMonth: 1, active: true }];
   const gs = [
-    { id: 'g1', name: 'الخادمة', monthlyContribution: 200, completed: false },
-    { id: 'g2', name: 'الاقامة', monthlyContribution: 1200, completed: true },
-    { id: 'g3', name: 'دين', monthlyContribution: 1000, completed: false },
+    { id: 'g1', name: 'هدف مفتوح', monthlyContribution: 500, completed: false },
+    { id: 'g2', name: 'هدف مكتمل', monthlyContribution: 900, completed: true },
+    { id: 'g3', name: 'هدف آخر', monthlyContribution: 600, completed: false },
   ];
   const commitmentsTotal = calcCommitmentsTotal(cs, '2026-11');
   const goalsTotal = calcGoalsMonthlyTotal(gs);
   const remaining = salary - commitmentsTotal - goalsTotal;
-  assert.equal(goalsTotal, 2400, 'كل الأهداف الحاملة لمساهمة');
-  assert.equal(remaining, 2121);
+  assert.equal(goalsTotal, 2000, 'كل الأهداف الحاملة لمساهمة');
+  assert.equal(remaining, 2000);
   assert.equal(commitmentsTotal + goalsTotal + remaining, salary, 'لا شيء يُحسب مرتين');
 });
 

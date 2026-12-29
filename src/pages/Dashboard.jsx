@@ -393,6 +393,27 @@ export default function Dashboard() {
                 )}
               </div>
 
+              <button
+                onClick={() => setPage('report')}
+                className="card"
+                style={{
+                  width: '100%', padding: 16, cursor: 'pointer', background: 'transparent',
+                  border: '1.5px dashed var(--border)', display: 'flex',
+                  alignItems: 'center', justifyContent: 'space-between', gap: 12,
+                  fontFamily: 'Mestika, Cairo, sans-serif', color: 'var(--text)',
+                }}
+              >
+                <span style={{ textAlign: 'right' }}>
+                  <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>التقرير المالي</span>
+                  <span style={{ display: 'block', fontSize: 13, color: 'var(--text2)', marginTop: 3 }}>
+                    صورة كاملة لشهرك ومسارك
+                  </span>
+                </span>
+                <span style={{ color: 'var(--text2)', display: 'flex', flexShrink: 0 }} aria-hidden="true">
+                  <ChevronIcon />
+                </span>
+              </button>
+
               {recentActivity.length > 0 && (
                 <div>
                   <SectionHeader title="آخر التحديثات" />
