@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test:rushd-sync": "node scripts/ratibi-rushd-bundle-test.mjs",
     "test:dashboard": "node scripts/ratibi-dashboard-test.mjs",
-    "test": "npm run test:rushd-sync && npm run test:dashboard"
+    "test": "npm run test:rushd-sync && npm run test:dashboard && npm run test:report",
+    "test:report": "node scripts/ratibi-report-test.mjs"
   },
   "dependencies": {
     "firebase": "^12.16.0",

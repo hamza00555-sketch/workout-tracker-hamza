@@ -379,6 +379,19 @@ export default function Settings() {
         </section>
 
         {/* Salary Day */}
+        {/* Report */}
+        <section>
+          <div style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 700, marginBottom: 12 }}>📊 التقرير المالي</div>
+          <div className="card">
+            <p style={{ color: 'var(--text2)', fontSize: 14, marginBottom: 14, lineHeight: 1.8 }}>
+              صورة كاملة لشهرك: الخطة، الالتزامات، الأهداف، الديون، ومسارك عبر الشهور — مع ما لا يعرفه التقرير.
+            </p>
+            <button className="btn btn-outline" onClick={() => setPage('report')}>
+              افتح التقرير
+            </button>
+          </div>
+        </section>
+
         <section>
           <div style={{ fontSize: 13, color: 'var(--primary)', fontWeight: 700, marginBottom: 12 }}>📅 يوم الراتب</div>
           <div className="card">

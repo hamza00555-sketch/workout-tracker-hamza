@@ -9,6 +9,7 @@ import Commitments from './pages/Commitments.jsx';
 import Banks from './pages/Banks.jsx';
 import Goals from './pages/Goals.jsx';
 import Settings from './pages/Settings.jsx';
+import Report from './pages/Report.jsx';
 import LockScreen from './pages/LockScreen.jsx';
 
 const NAV_PAGES = ['dashboard', 'commitments', 'banks', 'goals', 'settings'];
@@ -46,6 +47,8 @@ function AppRouter() {
   if (locked) return <LockScreen />;
   if (page === 'onboarding') return <Onboarding />;
   if (page === 'salaryDay') return <SalaryDay />;
+  // Full-screen like SalaryDay: it is a document to read, not a tab.
+  if (page === 'report') return <Report />;
 
   return (
     <>
