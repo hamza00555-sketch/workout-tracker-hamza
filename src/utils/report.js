@@ -34,6 +34,19 @@ export function reportableMonths(monthlyRecords = [], now = new Date()) {
 }
 
 const sum = (xs, f) => xs.reduce((s, x) => s + (Number(f(x)) || 0), 0);
+
+// Where an item is filed. Banks and accounts are organisational tags, so a
+// missing or stale id is normal — it means "not filed anywhere", not an error.
+function placeOf(item, banks) {
+  const bank = banks.find(b => b.id === item.bankId);
+  if (!bank) return { bankName: null, accountName: null, label: null };
+  const account = (bank.accounts || []).find(a => a.id === item.accountId);
+  return {
+    bankName: bank.name,
+    accountName: account?.name || null,
+    label: account ? `${bank.name} — ${account.name}` : bank.name,
+  };
+}
 const round = n => Math.round((Number(n) || 0) * 100) / 100;
 
 export function buildReport({
@@ -104,13 +117,25 @@ export function buildReport({
         return acc;
       }, {})
     ).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount),
+    unassignedTotal: sum(due.filter(c => !placeOf(c, banks).label), c => c.amount),
+    taggedCount: due.filter(c => c.extraIncomeTag).length,
     items: due
       .map(c => ({
         id: c.id, name: c.name, amount: Number(c.amount) || 0,
         dayOfMonth: Number(c.dayOfMonth) || 1,
+        category: c.category || 'other',
         paid: isCurrent ? !!c.paidThisMonth : null,
+        extraIncomeTag: !!c.extraIncomeTag,
+        place: placeOf(c, banks).label,
       }))
       .sort((a, b) => b.amount - a.amount),
+    pausedItems: paused.map(c => ({
+      id: c.id, name: c.name, amount: Number(c.amount) || 0,
+      dayOfMonth: Number(c.dayOfMonth) || 1,
+    })),
+    archivedItems: commitments
+      .filter(c => c.active === false)
+      .map(c => ({ id: c.id, name: c.name, amount: Number(c.amount) || 0 })),
   };
 
   // ── Goals ─────────────────────────────────────────────────────────────────
@@ -130,6 +155,13 @@ export function buildReport({
       contribution, progress,
       completed: !!g.completed,
       monthsLeft: left, behind, monthsNeeded,
+      targetDate: g.targetDate || null,
+      category: g.category || 'other',
+      extraIncomeTag: !!g.extraIncomeTag,
+      place: placeOf(g, banks).label,
+      // Salary Day can override a goal's contribution for one month only.
+      scopedThisMonth: !!record?.goalContribs && record.goalContribs[g.id] !== undefined
+        && Number(record.goalContribs[g.id]) !== Number(g.monthlyContribution || 0),
       // A finished goal that still draws a contribution keeps taking money.
       stillDrawing: !!g.completed && contribution > 0,
     };
@@ -140,6 +172,9 @@ export function buildReport({
     totalTarget: sum(goalItems, g => g.target),
     totalSaved: sum(goalItems, g => g.saved),
     monthlyTotal: sum(goalItems, g => g.contribution),
+    totalRemaining: sum(goalItems.filter(g => !g.completed), g => g.remaining),
+    completedCount: goalItems.filter(g => g.completed).length,
+    taggedCount: goalItems.filter(g => g.extraIncomeTag).length,
     behind: goalItems.filter(g => g.behind),
     stillDrawing: goalItems.filter(g => g.stillDrawing),
     items: goalItems.sort((a, b) => b.progress - a.progress),
@@ -149,8 +184,22 @@ export function buildReport({
   // Organisational tags, not balances: the app has no link to any bank.
   const bankItems = banks.map(b => {
     const a = bankAllocation(b.id, { commitments, goals, record, month: target });
+    // One row per account, so the bank total can be checked against its parts.
+    const accounts = (b.accounts || []).map(acc => {
+      const sub = bankAllocation(b.id, { commitments, goals, record, month: target, accountId: acc.id });
+      return {
+        id: acc.id, name: acc.name, total: sub.total,
+        items: [
+          ...sub.commitments.map(c => ({ name: c.name, amount: Number(c.amount) || 0, kind: 'commitment' })),
+          ...sub.goals.map(g => ({ name: g.name, amount: goalContribFor(g, record), kind: 'goal' })),
+        ].sort((x, y) => y.amount - x.amount),
+      };
+    }).filter(acc => acc.total > 0).sort((x, y) => y.total - x.total);
+    // Filed under the bank but under none of its accounts.
+    const accountsTotal = sum(accounts, acc => acc.total);
     return { id: b.id, name: b.name, color: b.color, total: a.total,
-             commitments: a.commitments.length, goals: a.goals.length };
+             commitments: a.commitments.length, goals: a.goals.length,
+             accounts, bankOnlyTotal: round(a.total - accountsTotal) };
   }).filter(b => b.total > 0).sort((a, b) => b.total - a.total);
   const mappedTotal = sum(bankItems, b => b.total);
   const purposeNoAccount = (commitmentsTotal + goalsTotal) - mappedTotal;
@@ -188,7 +237,24 @@ export function buildReport({
     monthCount: inMonth.length,
     yearTotal: sum(inYear, e => e.amount),
     yearCount: inYear.length,
-    items: inMonth.map(e => ({ id: e.id, date: e.date, source: e.source, amount: Number(e.amount) || 0 })),
+    bySource: Object.entries(
+      inYear.reduce((acc, e) => {
+        const k = e.source || 'أخرى';
+        acc[k] = (acc[k] || 0) + (Number(e.amount) || 0);
+        return acc;
+      }, {})
+    ).map(([source, amount]) => ({ source, amount })).sort((a, b) => b.amount - a.amount),
+    items: inMonth.map(e => ({
+      id: e.id, date: e.date, source: e.source, amount: Number(e.amount) || 0,
+      split: e.distribution ? {
+        debts: Number(e.distribution.debts) || 0,
+        tagged: Number(e.distribution.tagged) || 0,
+        personal: Number(e.distribution.personal) || 0,
+      } : null,
+      // The split is a suggestion the app records, not a transfer it performed.
+      debtBreakdown: Array.isArray(e.debtBreakdown) ? e.debtBreakdown : [],
+      taggedBreakdown: Array.isArray(e.taggedBreakdown) ? e.taggedBreakdown : [],
+    })).sort((a, b) => String(b.date).localeCompare(String(a.date))),
   };
 
   // ── History ───────────────────────────────────────────────────────────────
@@ -245,8 +311,23 @@ export function buildReport({
     });
   }
 
+  const setup = {
+    salaryDay: Number(settings.salaryDay) || 25,
+    currency: settings.currency || 'ريال',
+    bankCount: banks.length,
+    accountCount: banks.reduce((n, b) => n + (b.accounts?.length || 0), 0),
+    commitmentCount: commitments.length,
+    activeCommitmentCount: commitments.filter(c => c.active !== false).length,
+    goalCount: goals.length,
+    debtCount: debts.length,
+    recordedMonths: monthlyRecords.length,
+    lockEnabled: !!settings.lockEnabled,
+    wishesBudget: Number(settings.rushdWishesBudget) || 0,
+  };
+
   return {
     generatedAt: new Date(now).toISOString(),
+    setup,
     plan,
     commitments: commitmentsSection,
     goals: goalsSection,
